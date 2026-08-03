@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>P2P Sound Board Portal</title>
+    <!-- Include PeerJS from CDN -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --success: #22c55e;
+            --error: #ef4444;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+            text-align: center;
+        }
+
+        h1 { margin-top: 0; font-size: 1.75rem; color: var(--text-main); }
+        p { color: var(--text-muted); font-size: 0.95rem; }
+
+        .hidden { display: none !important; }
+
+        input[type="password"] {
+            width: 80%;
+            padding: 12px 16px;
+            border-radius: 8px;
+            border: 1px solid #475569;
+            background: #0f172a;
+            color: white;
+            font-size: 1rem;
+            margin-bottom: 15px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        input[type="password"]:focus { border-color: var(--accent); }
+
+        button {
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+        button:hover { background-color: var(--accent-hover); }
+        button:active { transform: scale(0.98); }
+
+        .status-box {
+            margin-top: 20px;
+            padding: 12px;
+            border-radius: 8px;
+            font-weight: 500;
+        }
+        .status-waiting { background: rgba(59, 130, 246, 0.1); color: var(--accent); border: 1px solid rgba(59, 130, 246, 0.3); }
+        .status-connected { background: rgba(34, 197, 94, 0.1); color: var(--success); border: 1px solid rgba(34, 197, 94, 0.3); }
+        .status-error { background: rgba(239, 68, 68, 0.1); color: var(--error); border: 1px solid rgba(239, 68, 68, 0.3); }
+
+        /* Soundboard Layout */
+        .soundboard {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-top: 20px;
+        }
+        .sound-btn {
+            background: #334155;
+            color: white;
+            border: none;
+            padding: 15px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            width: 100%;
+        }
+        .sound-btn:hover { background: #475569; }
+        .sound-btn:active { transform: scale(0.95); }
+
+        .upload-section {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #334155;
+            text-align: left;
+        }
+        .upload-section input[type="file"] {
+            margin-bottom: 10px;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        #visualizer {
+            margin-top: 20px;
+            height: 60px;
+            background: #0f172a;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- Auth Screen -->
+        <div id="auth-screen">
+            <h1>P2P Portal</h1>
+            <p>Enter the secure password key to join the synchronized channel.</p>
+            <input type="password" id="password-input" placeholder="Enter password..." autocomplete="current-password">
+            <br>
+            <button id="join-btn">Connect Room</button>
+            <div id="auth-error" class="status-box status-error hidden">Incorrect password hash match!</div>
+        </div>
+
+        <!-- Waiting / Lobby Screen -->
+        <div id="lobby-screen" class="hidden">
+            <h1>Waiting Room</h1>
+            <div id="connection-status" class="status-box status-waiting">Initializing secure mesh network...</div>
+            <p id="role-display" style="margin-top: 15px;"></p>
+        </div>
+
+        <!-- Controller Dashboard (Player 1) -->
+        <div id="controller-screen" class="hidden">
+            <h1>Sound Controller Dashboard</h1>
+            <div class="status-box status-connected">Connected to Peer! You are controlling the audio stream.</div>
+            <p>Choose a built-in effect or upload a custom audio file:</p>
+            
+            <div class="soundboard">
+                <button class="sound-btn" onclick="triggerSynthSound(1)">1. Laser Zap</button>
+                <button class="sound-btn" onclick="triggerSynthSound(2)">2. Success Chime</button>
+                <button class="sound-btn" onclick="triggerSynthSound(3)">3. Retro Beep</button>
+                <button class="sound-btn" onclick="triggerSynthSound(4)">4. Alarm Siren</button>
+                <button class="sound-btn" onclick="triggerSynthSound(5)">5. Deep Bass Drop</button>
+                <button class="sound-btn" onclick="triggerSynthSound(6)">6. Robot Blip</button>
+                <button class="sound-btn" onclick="triggerSynthSound(7)">7. Arcade Jump</button>
+                <button class="sound-btn" onclick="triggerSynthSound(8)">8. Glitch Pop</button>
+                <button class="sound-btn" onclick="triggerSynthSound(9)">9. Cosmic Sweep</button>
+                <button class="sound-btn" onclick="triggerSynthSound(10)">10. Air Horn Pulse</button>
+            </div>
+
+            <div class="upload-section">
+                <p><strong>Custom Audio File Upload:</strong></p>
+                <input type="file" id="custom-audio-file" accept="audio/*">
+                <br>
+                <button class="sound-btn" id="play-custom-btn" style="background: #059669;">Play Custom File</button>
+            </div>
+        </div>
+
+        <!-- Receiver Screen (Player 2) -->
+        <div id="receiver-screen" class="hidden">
+            <h1>Receiver Listener Mode</h1>
+            <div class="status-box status-connected">Connected! Waiting for remote audio cues...</div>
+            <div id="visualizer">🔊 Audio Receiver Active (Keep tab open)</div>
+        </div>
+    </div>
+
+    <script>
+        const TARGET_HASH = "328fd2144da5ee53283632bdc20a628c00dac4048c66fd67f139959e716ea6d3";
+        const ROOM_ID = "p2p_sound_room_unique_shared_key_v1";
+
+        const authScreen = document.getElementById('auth-screen');
+        const lobbyScreen = document.getElementById('lobby-screen');
+        const controllerScreen = document.getElementById('controller-screen');
+        const receiverScreen = document.getElementById('receiver-screen');
+        const passwordInput = document.getElementById('password-input');
+        const joinBtn = document.getElementById('join-btn');
+        const authError = document.getElementById('auth-error');
+        const connStatus = document.getElementById('connection-status');
+        const roleDisplay = document.getElementById('role-display');
+
+        let peer = null;
+        let conn = null;
+        let isController = false;
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        async function hashString(message) {
+            const msgBuffer = new TextEncoder().encode(message);
+            const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        joinBtn.addEventListener('click', async () => {
+            const pwd = passwordInput.value;
+            const computedHash = await hashString(pwd);
+
+            if (computedHash === TARGET_HASH) {
+                authError.classList.add('hidden');
+                authScreen.classList.add('hidden');
+                lobbyScreen.classList.remove('hidden');
+                initPeerNetwork();
+            } else {
+                authError.classList.remove('hidden');
+            }
+        });
+
+        function initPeerNetwork() {
+            peer = new Peer(null, {
+                config: {
+                    iceServers: [
+                        { urls: 'stun:stun.l.google.com:19302' },
+                        { urls: 'stun:stun1.l.google.com:19302' }
+                    ]
+                }
+            });
+
+            peer.on('open', (id) => {
+                connStatus.innerText = "Searching for peer partner in the room...";
+                setTimeout(() => { connectToRoom(); }, 1000);
+            });
+
+            peer.on('connection', (incomingConn) => {
+                conn = incomingConn;
+                isController = true;
+                setupConnectionHandlers();
+                transitionToDashboard();
+            });
+
+            peer.on('error', (err) => {
+                console.error(err);
+                connStatus.innerText = "Network error: " + err.type;
+                connStatus.className = "status-box status-error";
+            });
+        }
+
+        function connectToRoom() {
+            const hostId = ROOM_ID + "_host";
+            if (peer.id === hostId) {
+                isController = true;
+                connStatus.innerText = "Waiting for second participant to join...";
+                roleDisplay.innerText = "You are Player 1 (Controller). Waiting for receiver...";
+                return;
+            }
+
+            let testConn = peer.connect(hostId);
+
+            testConn.on('open', () => {
+                conn = testConn;
+                isController = false;
+                setupConnectionHandlers();
+                transitionToDashboard();
+            });
+
+            testConn.on('error', () => {
+                becomeHost();
+            });
+
+            setTimeout(() => {
+                if (!conn && !isController && peer) {
+                    becomeHost();
+                }
+            }, 2000);
+        }
+
+        function becomeHost() {
+            peer.destroy();
+            peer = new Peer(ROOM_ID + "_host", {
+                config: {
+                    iceServers: [
+                        { urls: 'stun:stun.l.google.com:19302' },
+                        { urls: 'stun:stun1.l.google.com:19302' }
+                    ]
+                }
+            });
+
+            peer.on('open', () => {
+                isController = true;
+                connStatus.innerText = "Room created! Waiting for the second person to join...";
+                roleDisplay.innerText = "You joined first! You have controller status.";
+            });
+
+            peer.on('connection', (incomingConn) => {
+                conn = incomingConn;
+                isController = true;
+                setupConnectionHandlers();
+                transitionToDashboard();
+            });
+        }
+
+        function setupConnectionHandlers() {
+            conn.on('data', (data) => {
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                if (data.type === 'play_synth') {
+                    playSynthSound(data.soundId);
+                } else if (data.type === 'play_custom') {
+                    playAudioFromDataUrl(data.dataUrl);
+                }
+            });
+
+            conn.on('close', () => {
+                alert("Peer disconnected.");
+                window.location.reload();
+            });
+        }
+
+        function transitionToDashboard() {
+            lobbyScreen.classList.add('hidden');
+            if (isController) {
+                controllerScreen.classList.remove('hidden');
+            } else {
+                receiverScreen.classList.remove('hidden');
+                applyGoogleCamouflage();
+            }
+        }
+
+        // Camouflage tab for the second user (Receiver)
+        function applyGoogleCamouflage() {
+            document.title = "Google";
+            let link = document.querySelector("link[rel~='icon']") || document.createElement('link');
+            link.type = 'image/x-icon';
+            link.rel = 'shortcut icon';
+            link.href = 'https://www.google.com/favicon.ico';
+            document.getElementsByTagName('head')[0].appendChild(link);
+        }
+
+        function triggerSynthSound(soundId) {
+            if (audioCtx.state === 'suspended') { audioCtx.resume(); }
+            playSynthSound(soundId);
+            if (conn && conn.open) {
+                conn.send({ type: 'play_synth', soundId: soundId });
+            }
+        }
+
+        // Custom File Upload Trigger Handler
+        document.getElementById('play-custom-btn').addEventListener('click', () => {
+            const fileInput = document.getElementById('custom-audio-file');
+            if (fileInput.files.length === 0) {
+                alert("Please select an audio file first (.mp3, .wav)!");
+                return;
+            }
+            const file = fileInput.files[0];
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                const dataUrl = e.target.result;
+                if (audioCtx.state === 'suspended') { audioCtx.resume(); }
+                playAudioFromDataUrl(dataUrl);
+                if (conn && conn.open) {
+                    conn.send({ type: 'play_custom', dataUrl: dataUrl });
+                }
+            };
+            reader.readAsDataURL(file);
+        });
+
+        function playAudioFromDataUrl(dataUrl) {
+            const audio = new Audio(dataUrl);
+            audio.play().catch(err => console.error("Playback error:", err));
+        }
+
+        function playSynthSound(id) {
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            switch(id) {
+                case 1:
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(800, now);
+                    osc.frequency.exponentialRampToValueAtTime(80, now + 0.3);
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+                    osc.start(now); osc.stop(now + 0.3);
+                    break;
+                case 2:
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now);
+                    osc.frequency.setValueAtTime(659.25, now + 0.1);
+                    osc.frequency.setValueAtTime(783.99, now + 0.2);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.4);
+                    osc.start(now); osc.stop(now + 0.4);
+                    break;
+                case 3:
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(440, now);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+                    osc.start(now); osc.stop(now + 0.15);
+                    break;
+                case 4:
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(300, now);
+                    osc.frequency.linearRampToValueAtTime(600, now + 0.2);
+                    osc.frequency.linearRampToValueAtTime(300, now + 0.4);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.4);
+                    osc.start(now); osc.stop(now + 0.4);
+                    break;
+                case 5:
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.exponentialRampToValueAtTime(30, now + 0.5);
+                    gain.gain.setValueAtTime(0.4, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.5);
+                    osc.start(now); osc.stop(now + 0.5);
+                    break;
+                case 6:
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(200, now);
+                    osc.frequency.setValueAtTime(800, now + 0.05);
+                    osc.frequency.setValueAtTime(400, now + 0.1);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+                    osc.start(now); osc.stop(now + 0.2);
+                    break;
+                case 7:
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.linearRampToValueAtTime(600, now + 0.25);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.25);
+                    osc.start(now); osc.stop(now + 0.25);
+                    break;
+                case 8:
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(1200, now);
+                    osc.frequency.setValueAtTime(200, now + 0.05);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.1);
+                    osc.start(now); osc.stop(now + 0.1);
+                    break;
+                case 9:
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(100, now);
+                    osc.frequency.exponentialRampToValueAtTime(2000, now + 0.6);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.6);
+                    osc.start(now); osc.stop(now + 0.6);
+                    break;
+                case 10:
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(466.16, now);
+                    osc.frequency.setValueAtTime(466.16, now + 0.15);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+                    osc.start(now); osc.stop(now + 0.3);
+                    break;
+            }
+        }
+    </script>
+</body>
+</html>
